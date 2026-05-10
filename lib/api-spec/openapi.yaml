@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: tiktok
+    description: TikTok LIVE connection management
 paths:
   /healthz:
     get:
@@ -24,6 +26,116 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /tiktok/connect:
+    post:
+      operationId: connectTikTok
+      tags: [tiktok]
+      summary: เชื่อมต่อ TikTok LIVE
+      description: เริ่มเชื่อมต่อกับห้อง TikTok LIVE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TikTokConnectInput"
+      responses:
+        "200":
+          description: เชื่อมต่อสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TikTokConnectionStatus"
+        "400":
+          description: ข้อมูลไม่ถูกต้อง
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /tiktok/disconnect:
+    post:
+      operationId: disconnectTikTok
+      tags: [tiktok]
+      summary: ตัดการเชื่อมต่อ TikTok LIVE
+      description: หยุดการเชื่อมต่อกับห้อง TikTok LIVE
+      responses:
+        "200":
+          description: ตัดการเชื่อมต่อสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TikTokConnectionStatus"
+  /tiktok/status:
+    get:
+      operationId: getTikTokStatus
+      tags: [tiktok]
+      summary: ดูสถานะการเชื่อมต่อ
+      description: ดูสถานะปัจจุบันของการเชื่อมต่อ TikTok LIVE
+      responses:
+        "200":
+          description: สถานะปัจจุบัน
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TikTokConnectionStatus"
+  /tiktok/settings:
+    get:
+      operationId: getTikTokSettings
+      tags: [tiktok]
+      summary: ดูการตั้งค่าเอฟเฟค
+      description: ดูการตั้งค่าขั้นต่ำ Level และสถานะเอฟเฟค
+      responses:
+        "200":
+          description: การตั้งค่าปัจจุบัน
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EffectSettings"
+    patch:
+      operationId: updateTikTokSettings
+      tags: [tiktok]
+      summary: อัปเดตการตั้งค่าเอฟเฟค
+      description: ปรับขั้นต่ำ Level และเปิด/ปิดเอฟเฟค
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EffectSettingsUpdate"
+      responses:
+        "200":
+          description: บันทึกการตั้งค่าสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EffectSettings"
+  /tiktok/test-effect:
+    post:
+      operationId: testEffect
+      tags: [tiktok]
+      summary: ทดสอบ Overlay Effect
+      description: ส่ง event ทดสอบเอฟเฟคไปยัง Overlay
+      responses:
+        "200":
+          description: ส่ง event ทดสอบสำเร็จ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+  /tiktok/events:
+    get:
+      operationId: getRecentEvents
+      tags: [tiktok]
+      summary: ดูรายการ event ล่าสุด
+      description: ดูรายการคนเข้าห้องและ chat events ล่าสุด
+      responses:
+        "200":
+          description: รายการ events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TikTokEvent"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +145,102 @@ components:
           type: string
       required:
         - status
-
+    TikTokConnectInput:
+      type: object
+      required:
+        - username
+      properties:
+        username:
+          type: string
+          description: TikTok username
+    TikTokConnectionStatus:
+      type: object
+      required:
+        - state
+        - username
+        - eventCount
+        - highLevelCount
+      properties:
+        state:
+          type: string
+          enum: [OFFLINE, CONNECTING, LIVE]
+          description: สถานะการเชื่อมต่อ
+        username:
+          type: ["string", "null"]
+          description: Username ที่เชื่อมต่ออยู่
+        eventCount:
+          type: integer
+          description: จำนวน events ทั้งหมด
+        highLevelCount:
+          type: integer
+          description: จำนวนคน Level 20+ ที่เข้าห้อง
+    EffectSettings:
+      type: object
+      required:
+        - minLevel
+        - effectsEnabled
+        - soundEnabled
+      properties:
+        minLevel:
+          type: integer
+          description: Level ขั้นต่ำที่จะ trigger เอฟเฟค
+        effectsEnabled:
+          type: boolean
+          description: เปิด/ปิดเอฟเฟค
+        soundEnabled:
+          type: boolean
+          description: เปิด/ปิดเสียง
+    EffectSettingsUpdate:
+      type: object
+      properties:
+        minLevel:
+          type: integer
+        effectsEnabled:
+          type: boolean
+        soundEnabled:
+          type: boolean
+    TikTokEvent:
+      type: object
+      required:
+        - id
+        - type
+        - nickname
+        - username
+        - level
+        - profilePictureUrl
+        - timestamp
+        - triggered
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [join, chat]
+        nickname:
+          type: string
+        username:
+          type: string
+        level:
+          type: integer
+        profilePictureUrl:
+          type: ["string", "null"]
+        message:
+          type: ["string", "null"]
+        timestamp:
+          type: string
+        triggered:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+    SuccessResponse:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean

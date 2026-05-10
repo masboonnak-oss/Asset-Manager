@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "เอฟเฟคเข้าห้อง"
+version = "1.0.0"
+id = "artifacts/room-effects"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23942
+
+[services.development]
+run = "pnpm --filter @workspace/room-effects run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/room-effects", "run", "build" ]
+publicDir = "artifacts/room-effects/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23942"
+BASE_PATH = "/"

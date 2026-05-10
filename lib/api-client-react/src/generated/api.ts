@@ -5,18 +5,30 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  EffectSettings,
+  EffectSettingsUpdate,
+  ErrorResponse,
+  HealthStatus,
+  SuccessResponse,
+  TikTokConnectInput,
+  TikTokConnectionStatus,
+  TikTokEvent,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +104,572 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * เริ่มเชื่อมต่อกับห้อง TikTok LIVE
+ * @summary เชื่อมต่อ TikTok LIVE
+ */
+export const getConnectTikTokUrl = () => {
+  return `/api/tiktok/connect`;
+};
+
+export const connectTikTok = async (
+  tikTokConnectInput: TikTokConnectInput,
+  options?: RequestInit,
+): Promise<TikTokConnectionStatus> => {
+  return customFetch<TikTokConnectionStatus>(getConnectTikTokUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(tikTokConnectInput),
+  });
+};
+
+export const getConnectTikTokMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof connectTikTok>>,
+    TError,
+    { data: BodyType<TikTokConnectInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof connectTikTok>>,
+  TError,
+  { data: BodyType<TikTokConnectInput> },
+  TContext
+> => {
+  const mutationKey = ["connectTikTok"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof connectTikTok>>,
+    { data: BodyType<TikTokConnectInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return connectTikTok(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConnectTikTokMutationResult = NonNullable<
+  Awaited<ReturnType<typeof connectTikTok>>
+>;
+export type ConnectTikTokMutationBody = BodyType<TikTokConnectInput>;
+export type ConnectTikTokMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary เชื่อมต่อ TikTok LIVE
+ */
+export const useConnectTikTok = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof connectTikTok>>,
+    TError,
+    { data: BodyType<TikTokConnectInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof connectTikTok>>,
+  TError,
+  { data: BodyType<TikTokConnectInput> },
+  TContext
+> => {
+  return useMutation(getConnectTikTokMutationOptions(options));
+};
+
+/**
+ * หยุดการเชื่อมต่อกับห้อง TikTok LIVE
+ * @summary ตัดการเชื่อมต่อ TikTok LIVE
+ */
+export const getDisconnectTikTokUrl = () => {
+  return `/api/tiktok/disconnect`;
+};
+
+export const disconnectTikTok = async (
+  options?: RequestInit,
+): Promise<TikTokConnectionStatus> => {
+  return customFetch<TikTokConnectionStatus>(getDisconnectTikTokUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDisconnectTikTokMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectTikTok>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disconnectTikTok>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["disconnectTikTok"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disconnectTikTok>>,
+    void
+  > = () => {
+    return disconnectTikTok(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisconnectTikTokMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disconnectTikTok>>
+>;
+
+export type DisconnectTikTokMutationError = ErrorType<unknown>;
+
+/**
+ * @summary ตัดการเชื่อมต่อ TikTok LIVE
+ */
+export const useDisconnectTikTok = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectTikTok>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disconnectTikTok>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDisconnectTikTokMutationOptions(options));
+};
+
+/**
+ * ดูสถานะปัจจุบันของการเชื่อมต่อ TikTok LIVE
+ * @summary ดูสถานะการเชื่อมต่อ
+ */
+export const getGetTikTokStatusUrl = () => {
+  return `/api/tiktok/status`;
+};
+
+export const getTikTokStatus = async (
+  options?: RequestInit,
+): Promise<TikTokConnectionStatus> => {
+  return customFetch<TikTokConnectionStatus>(getGetTikTokStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTikTokStatusQueryKey = () => {
+  return [`/api/tiktok/status`] as const;
+};
+
+export const getGetTikTokStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTikTokStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTikTokStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTikTokStatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTikTokStatus>>> = ({
+    signal,
+  }) => getTikTokStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTikTokStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTikTokStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTikTokStatus>>
+>;
+export type GetTikTokStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary ดูสถานะการเชื่อมต่อ
+ */
+
+export function useGetTikTokStatus<
+  TData = Awaited<ReturnType<typeof getTikTokStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTikTokStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTikTokStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * ดูการตั้งค่าขั้นต่ำ Level และสถานะเอฟเฟค
+ * @summary ดูการตั้งค่าเอฟเฟค
+ */
+export const getGetTikTokSettingsUrl = () => {
+  return `/api/tiktok/settings`;
+};
+
+export const getTikTokSettings = async (
+  options?: RequestInit,
+): Promise<EffectSettings> => {
+  return customFetch<EffectSettings>(getGetTikTokSettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTikTokSettingsQueryKey = () => {
+  return [`/api/tiktok/settings`] as const;
+};
+
+export const getGetTikTokSettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTikTokSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTikTokSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTikTokSettingsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getTikTokSettings>>
+  > = ({ signal }) => getTikTokSettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTikTokSettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTikTokSettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTikTokSettings>>
+>;
+export type GetTikTokSettingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary ดูการตั้งค่าเอฟเฟค
+ */
+
+export function useGetTikTokSettings<
+  TData = Awaited<ReturnType<typeof getTikTokSettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getTikTokSettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTikTokSettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * ปรับขั้นต่ำ Level และเปิด/ปิดเอฟเฟค
+ * @summary อัปเดตการตั้งค่าเอฟเฟค
+ */
+export const getUpdateTikTokSettingsUrl = () => {
+  return `/api/tiktok/settings`;
+};
+
+export const updateTikTokSettings = async (
+  effectSettingsUpdate: EffectSettingsUpdate,
+  options?: RequestInit,
+): Promise<EffectSettings> => {
+  return customFetch<EffectSettings>(getUpdateTikTokSettingsUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(effectSettingsUpdate),
+  });
+};
+
+export const getUpdateTikTokSettingsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTikTokSettings>>,
+    TError,
+    { data: BodyType<EffectSettingsUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTikTokSettings>>,
+  TError,
+  { data: BodyType<EffectSettingsUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateTikTokSettings"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTikTokSettings>>,
+    { data: BodyType<EffectSettingsUpdate> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateTikTokSettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateTikTokSettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTikTokSettings>>
+>;
+export type UpdateTikTokSettingsMutationBody = BodyType<EffectSettingsUpdate>;
+export type UpdateTikTokSettingsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary อัปเดตการตั้งค่าเอฟเฟค
+ */
+export const useUpdateTikTokSettings = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTikTokSettings>>,
+    TError,
+    { data: BodyType<EffectSettingsUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTikTokSettings>>,
+  TError,
+  { data: BodyType<EffectSettingsUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateTikTokSettingsMutationOptions(options));
+};
+
+/**
+ * ส่ง event ทดสอบเอฟเฟคไปยัง Overlay
+ * @summary ทดสอบ Overlay Effect
+ */
+export const getTestEffectUrl = () => {
+  return `/api/tiktok/test-effect`;
+};
+
+export const testEffect = async (
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getTestEffectUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getTestEffectMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testEffect>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testEffect>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["testEffect"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testEffect>>,
+    void
+  > = () => {
+    return testEffect(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TestEffectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof testEffect>>
+>;
+
+export type TestEffectMutationError = ErrorType<unknown>;
+
+/**
+ * @summary ทดสอบ Overlay Effect
+ */
+export const useTestEffect = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testEffect>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof testEffect>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getTestEffectMutationOptions(options));
+};
+
+/**
+ * ดูรายการคนเข้าห้องและ chat events ล่าสุด
+ * @summary ดูรายการ event ล่าสุด
+ */
+export const getGetRecentEventsUrl = () => {
+  return `/api/tiktok/events`;
+};
+
+export const getRecentEvents = async (
+  options?: RequestInit,
+): Promise<TikTokEvent[]> => {
+  return customFetch<TikTokEvent[]>(getGetRecentEventsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRecentEventsQueryKey = () => {
+  return [`/api/tiktok/events`] as const;
+};
+
+export const getGetRecentEventsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRecentEvents>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentEvents>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRecentEventsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecentEvents>>> = ({
+    signal,
+  }) => getRecentEvents({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentEvents>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRecentEventsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRecentEvents>>
+>;
+export type GetRecentEventsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary ดูรายการ event ล่าสุด
+ */
+
+export function useGetRecentEvents<
+  TData = Awaited<ReturnType<typeof getRecentEvents>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getRecentEvents>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRecentEventsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

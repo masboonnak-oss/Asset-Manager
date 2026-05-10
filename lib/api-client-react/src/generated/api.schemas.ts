@@ -8,3 +8,79 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface TikTokConnectInput {
+  /** TikTok username */
+  username: string;
+}
+
+/**
+ * สถานะการเชื่อมต่อ
+ */
+export type TikTokConnectionStatusState =
+  (typeof TikTokConnectionStatusState)[keyof typeof TikTokConnectionStatusState];
+
+export const TikTokConnectionStatusState = {
+  OFFLINE: "OFFLINE",
+  CONNECTING: "CONNECTING",
+  LIVE: "LIVE",
+} as const;
+
+export interface TikTokConnectionStatus {
+  /** สถานะการเชื่อมต่อ */
+  state: TikTokConnectionStatusState;
+  /**
+   * Username ที่เชื่อมต่ออยู่
+   * @nullable
+   */
+  username: string | null;
+  /** จำนวน events ทั้งหมด */
+  eventCount: number;
+  /** จำนวนคน Level 20+ ที่เข้าห้อง */
+  highLevelCount: number;
+}
+
+export interface EffectSettings {
+  /** Level ขั้นต่ำที่จะ trigger เอฟเฟค */
+  minLevel: number;
+  /** เปิด/ปิดเอฟเฟค */
+  effectsEnabled: boolean;
+  /** เปิด/ปิดเสียง */
+  soundEnabled: boolean;
+}
+
+export interface EffectSettingsUpdate {
+  minLevel?: number;
+  effectsEnabled?: boolean;
+  soundEnabled?: boolean;
+}
+
+export type TikTokEventType =
+  (typeof TikTokEventType)[keyof typeof TikTokEventType];
+
+export const TikTokEventType = {
+  join: "join",
+  chat: "chat",
+} as const;
+
+export interface TikTokEvent {
+  id: string;
+  type: TikTokEventType;
+  nickname: string;
+  username: string;
+  level: number;
+  /** @nullable */
+  profilePictureUrl: string | null;
+  /** @nullable */
+  message?: string | null;
+  timestamp: string;
+  triggered: boolean;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface SuccessResponse {
+  success: boolean;
+}

@@ -14,3 +14,97 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * เริ่มเชื่อมต่อกับห้อง TikTok LIVE
+ * @summary เชื่อมต่อ TikTok LIVE
+ */
+export const ConnectTikTokBody = zod.object({
+  username: zod.string().describe("TikTok username"),
+});
+
+export const ConnectTikTokResponse = zod.object({
+  state: zod
+    .enum(["OFFLINE", "CONNECTING", "LIVE"])
+    .describe("สถานะการเชื่อมต่อ"),
+  username: zod.string().nullable().describe("Username ที่เชื่อมต่ออยู่"),
+  eventCount: zod.number().describe("จำนวน events ทั้งหมด"),
+  highLevelCount: zod.number().describe("จำนวนคน Level 20+ ที่เข้าห้อง"),
+});
+
+/**
+ * หยุดการเชื่อมต่อกับห้อง TikTok LIVE
+ * @summary ตัดการเชื่อมต่อ TikTok LIVE
+ */
+export const DisconnectTikTokResponse = zod.object({
+  state: zod
+    .enum(["OFFLINE", "CONNECTING", "LIVE"])
+    .describe("สถานะการเชื่อมต่อ"),
+  username: zod.string().nullable().describe("Username ที่เชื่อมต่ออยู่"),
+  eventCount: zod.number().describe("จำนวน events ทั้งหมด"),
+  highLevelCount: zod.number().describe("จำนวนคน Level 20+ ที่เข้าห้อง"),
+});
+
+/**
+ * ดูสถานะปัจจุบันของการเชื่อมต่อ TikTok LIVE
+ * @summary ดูสถานะการเชื่อมต่อ
+ */
+export const GetTikTokStatusResponse = zod.object({
+  state: zod
+    .enum(["OFFLINE", "CONNECTING", "LIVE"])
+    .describe("สถานะการเชื่อมต่อ"),
+  username: zod.string().nullable().describe("Username ที่เชื่อมต่ออยู่"),
+  eventCount: zod.number().describe("จำนวน events ทั้งหมด"),
+  highLevelCount: zod.number().describe("จำนวนคน Level 20+ ที่เข้าห้อง"),
+});
+
+/**
+ * ดูการตั้งค่าขั้นต่ำ Level และสถานะเอฟเฟค
+ * @summary ดูการตั้งค่าเอฟเฟค
+ */
+export const GetTikTokSettingsResponse = zod.object({
+  minLevel: zod.number().describe("Level ขั้นต่ำที่จะ trigger เอฟเฟค"),
+  effectsEnabled: zod.boolean().describe("เปิด\/ปิดเอฟเฟค"),
+  soundEnabled: zod.boolean().describe("เปิด\/ปิดเสียง"),
+});
+
+/**
+ * ปรับขั้นต่ำ Level และเปิด/ปิดเอฟเฟค
+ * @summary อัปเดตการตั้งค่าเอฟเฟค
+ */
+export const UpdateTikTokSettingsBody = zod.object({
+  minLevel: zod.number().optional(),
+  effectsEnabled: zod.boolean().optional(),
+  soundEnabled: zod.boolean().optional(),
+});
+
+export const UpdateTikTokSettingsResponse = zod.object({
+  minLevel: zod.number().describe("Level ขั้นต่ำที่จะ trigger เอฟเฟค"),
+  effectsEnabled: zod.boolean().describe("เปิด\/ปิดเอฟเฟค"),
+  soundEnabled: zod.boolean().describe("เปิด\/ปิดเสียง"),
+});
+
+/**
+ * ส่ง event ทดสอบเอฟเฟคไปยัง Overlay
+ * @summary ทดสอบ Overlay Effect
+ */
+export const TestEffectResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * ดูรายการคนเข้าห้องและ chat events ล่าสุด
+ * @summary ดูรายการ event ล่าสุด
+ */
+export const GetRecentEventsResponseItem = zod.object({
+  id: zod.string(),
+  type: zod.enum(["join", "chat"]),
+  nickname: zod.string(),
+  username: zod.string(),
+  level: zod.number(),
+  profilePictureUrl: zod.string().nullable(),
+  message: zod.string().nullish(),
+  timestamp: zod.string(),
+  triggered: zod.boolean(),
+});
+export const GetRecentEventsResponse = zod.array(GetRecentEventsResponseItem);
