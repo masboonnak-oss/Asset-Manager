@@ -22,10 +22,10 @@ router.post("/tiktok/connect", async (req, res) => {
     return;
   }
 
-  const { username } = parsed.data;
+  const { username, sessionId } = parsed.data;
 
   try {
-    await connect(username);
+    await connect(username, { sessionId: sessionId ?? undefined });
     res.json(getStatus());
   } catch (err) {
     req.log.error({ err }, "Failed to connect to TikTok LIVE");

@@ -21,6 +21,10 @@ export const HealthCheckResponse = zod.object({
  */
 export const ConnectTikTokBody = zod.object({
   username: zod.string().describe("TikTok username"),
+  sessionId: zod
+    .string()
+    .nullish()
+    .describe("TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)"),
 });
 
 export const ConnectTikTokResponse = zod.object({

@@ -153,6 +153,9 @@ components:
         username:
           type: string
           description: TikTok username
+        sessionId:
+          type: ["string", "null"]
+          description: TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)
     TikTokConnectionStatus:
       type: object
       required:

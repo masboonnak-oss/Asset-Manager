@@ -14,13 +14,15 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Activity, Radio, Users, MessageSquare, Zap, LogOut } from "lucide-react";
+import { Activity, Radio, Users, MessageSquare, Zap, LogOut, ChevronDown, ChevronUp, KeyRound } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Dashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [showSessionId, setShowSessionId] = useState(false);
 
   const { data: status, isLoading: isStatusLoading } = useGetTikTokStatus({
     query: { queryKey: getGetTikTokStatusQueryKey() }
@@ -73,7 +75,7 @@ export default function Dashboard() {
     if (!username.trim()) return;
     
     connectTikTok.mutate(
-      { data: { username } },
+      { data: { username, sessionId: sessionId.trim() || null } },
       {
         onSuccess: () => {
           toast({ title: "กำลังเชื่อมต่อ..." });
@@ -146,31 +148,64 @@ export default function Dashboard() {
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handleConnect} className="flex gap-4">
-                <div className="flex-1">
-                  <Input
-                    placeholder="ใส่ TikTok Username..."
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    disabled={isConnecting || connectTikTok.isPending}
-                    data-testid="input-username"
-                    className="bg-background/50 border-white/10 text-lg py-6 focus-visible:ring-primary focus-visible:border-primary"
-                  />
+              <form onSubmit={handleConnect} className="space-y-3">
+                <div className="flex gap-4">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="ใส่ TikTok Username..."
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      disabled={isConnecting || connectTikTok.isPending}
+                      data-testid="input-username"
+                      className="bg-background/50 border-white/10 text-lg py-6 focus-visible:ring-primary focus-visible:border-primary"
+                    />
+                  </div>
+                  <Button 
+                    type="submit" 
+                    size="lg" 
+                    disabled={isConnecting || connectTikTok.isPending || !username.trim()}
+                    data-testid="btn-connect"
+                    className="py-6 px-8 text-md font-bold shadow-[0_0_15px_rgba(155,81,224,0.4)]"
+                  >
+                    {isConnecting || connectTikTok.isPending ? (
+                      <Activity className="w-5 h-5 mr-2 animate-spin" />
+                    ) : (
+                      <Radio className="w-5 h-5 mr-2" />
+                    )}
+                    เชื่อมต่อ
+                  </Button>
                 </div>
-                <Button 
-                  type="submit" 
-                  size="lg" 
-                  disabled={isConnecting || connectTikTok.isPending || !username.trim()}
-                  data-testid="btn-connect"
-                  className="py-6 px-8 text-md font-bold shadow-[0_0_15px_rgba(155,81,224,0.4)]"
+                <button
+                  type="button"
+                  onClick={() => setShowSessionId(!showSessionId)}
+                  className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+                  data-testid="toggle-session-id"
                 >
-                  {isConnecting || connectTikTok.isPending ? (
-                    <Activity className="w-5 h-5 mr-2 animate-spin" />
-                  ) : (
-                    <Radio className="w-5 h-5 mr-2" />
-                  )}
-                  เชื่อมต่อ
-                </Button>
+                  <KeyRound className="w-3 h-3" />
+                  {showSessionId ? "ซ่อน Session ID" : "ใส่ Session ID (สำหรับ VPS / IP ที่ถูกบล็อก)"}
+                  {showSessionId ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+                {showSessionId && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <Input
+                      placeholder="sessionid=... (optional — ได้จาก Cookie TikTok)"
+                      value={sessionId}
+                      onChange={(e) => setSessionId(e.target.value)}
+                      disabled={isConnecting || connectTikTok.isPending}
+                      data-testid="input-session-id"
+                      type="password"
+                      className="bg-background/50 border-primary/20 text-sm focus-visible:ring-primary focus-visible:border-primary font-mono"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1.5 pl-1">
+                      ช่วยให้เชื่อมต่อได้เมื่อ TikTok บล็อก IP ของ server — เปิด TikTok บนเบราว์เซอร์ → DevTools → Cookies → คัดลอกค่า <code className="bg-white/10 px-1 rounded">sessionid</code>
+                    </p>
+                  </motion.div>
+                )}
               </form>
             )}
           </CardContent>

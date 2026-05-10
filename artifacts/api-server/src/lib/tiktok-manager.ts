@@ -1,4 +1,15 @@
-import { WebcastPushConnection } from "tiktok-live-connector";
+import {
+  TikTokLiveConnection,
+  WebcastEvent,
+  ControlEvent,
+} from "tiktok-live-connector";
+import type {
+  WebcastMemberMessage,
+  WebcastChatMessage,
+  User,
+  Image,
+  FansClubMember,
+} from "tiktok-live-connector";
 import { logger } from "./logger";
 import { emitToOverlay, emitToAdmin, emitToAll } from "./socket";
 
@@ -22,9 +33,14 @@ export interface EffectSettings {
   soundEnabled: boolean;
 }
 
-let connection: WebcastPushConnection | null = null;
+export interface ConnectOptions {
+  sessionId?: string;
+}
+
+let connection: TikTokLiveConnection | null = null;
 let state: ConnectionState = "OFFLINE";
 let currentUsername: string | null = null;
+let currentConnectOptions: ConnectOptions = {};
 let retryCount = 0;
 const MAX_RETRIES = 3;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -63,56 +79,80 @@ function addEvent(event: TikTokEvent): void {
   }
   eventCount++;
   emitToAdmin("new_event", event);
+  emitToAll("connection_state", { state, username: currentUsername, eventCount, highLevelCount });
 }
 
 function handleHighLevelUser(event: TikTokEvent): void {
   if (!settings.effectsEnabled) return;
   highLevelCount++;
-
-  const payload = {
-    ...event,
-    settings,
-  };
-
+  const payload = { ...event, settings };
   emitToOverlay("high_level_join", payload);
   emitToAdmin("high_level_join", payload);
-
   logger.info(
     { nickname: event.nickname, level: event.level },
     "High level user joined — effect triggered"
   );
 }
 
-function setupConnectionEvents(conn: WebcastPushConnection): void {
-  conn.on("connected", (state: unknown) => {
-    logger.info({ state }, "TikTok LIVE connected");
+function getProfilePicUrl(pic: Image | undefined): string | null {
+  if (!pic) return null;
+  if (Array.isArray(pic.url) && pic.url.length > 0) return pic.url[0] ?? null;
+  return null;
+}
+
+function getLevelFromFansClub(fansClub: FansClubMember | undefined): number {
+  if (!fansClub?.data) return 0;
+  return fansClub.data.level ?? 0;
+}
+
+function extractFromUser(user: User | undefined): {
+  nickname: string;
+  username: string;
+  level: number;
+  profilePictureUrl: string | null;
+} {
+  if (!user) {
+    return { nickname: "Unknown", username: "", level: 0, profilePictureUrl: null };
+  }
+  return {
+    nickname: user.nickname || "Unknown",
+    username: user.uniqueId || "",
+    level: getLevelFromFansClub(user.fansClub),
+    profilePictureUrl: getProfilePicUrl(user.profilePicture),
+  };
+}
+
+function setupConnectionEvents(conn: TikTokLiveConnection): void {
+  conn.on(ControlEvent.CONNECTED, () => {
+    logger.info({ username: currentUsername }, "TikTok LIVE connected");
     retryCount = 0;
     setState("LIVE");
   });
 
-  conn.on("disconnected", () => {
+  conn.on(ControlEvent.DISCONNECTED, () => {
     logger.info("TikTok LIVE disconnected");
     if (state !== "OFFLINE") {
       scheduleRetry();
     }
   });
 
-  conn.on("error", (err: unknown) => {
+  conn.on(ControlEvent.ERROR, (err: unknown) => {
     logger.error({ err }, "TikTok connection error");
     if (state !== "OFFLINE") {
       scheduleRetry();
     }
   });
 
-  conn.on("member", (data: Record<string, unknown>) => {
-    const level = extractLevel(data);
+  conn.on(WebcastEvent.MEMBER, (data: WebcastMemberMessage) => {
+    const { nickname, username, level, profilePictureUrl } = extractFromUser(data.user);
+
     const event: TikTokEvent = {
       id: generateId(),
       type: "join",
-      nickname: String(data["nickname"] ?? "Unknown"),
-      username: String(data["uniqueId"] ?? ""),
+      nickname,
+      username,
       level,
-      profilePictureUrl: String(data["profilePictureUrl"] ?? "") || null,
+      profilePictureUrl,
       message: null,
       timestamp: new Date().toISOString(),
       triggered: level >= settings.minLevel,
@@ -126,50 +166,23 @@ function setupConnectionEvents(conn: WebcastPushConnection): void {
     }
   });
 
-  conn.on("chat", (data: Record<string, unknown>) => {
-    const level = extractLevel(data);
+  conn.on(WebcastEvent.CHAT, (data: WebcastChatMessage) => {
+    const { nickname, username, level, profilePictureUrl } = extractFromUser(data.user);
+
     const event: TikTokEvent = {
       id: generateId(),
       type: "chat",
-      nickname: String(data["nickname"] ?? "Unknown"),
-      username: String(data["uniqueId"] ?? ""),
+      nickname,
+      username,
       level,
-      profilePictureUrl: String(data["profilePictureUrl"] ?? "") || null,
-      message: String(data["comment"] ?? ""),
+      profilePictureUrl,
+      message: data.comment || "",
       timestamp: new Date().toISOString(),
       triggered: false,
     };
 
     addEvent(event);
   });
-}
-
-function extractLevel(data: Record<string, unknown>): number {
-  try {
-    const userDetails = data["userDetails"] as Record<string, unknown> | undefined;
-    if (userDetails) {
-      const fansInfo = userDetails["fansClubInfo"] as Record<string, unknown> | undefined;
-      if (fansInfo && typeof fansInfo["level"] === "number") {
-        return fansInfo["level"];
-      }
-    }
-
-    const userBadges = data["userBadges"] as Array<Record<string, unknown>> | undefined;
-    if (Array.isArray(userBadges)) {
-      for (const badge of userBadges) {
-        if (badge["type"] === "pm_mt_membership_2021" || badge["type"] === "fans-club") {
-          const lvl = badge["level"];
-          if (typeof lvl === "number") return lvl;
-        }
-      }
-    }
-
-    const topFanFinder = data["topFanNumber"] as number | undefined;
-    if (typeof topFanFinder === "number") return topFanFinder;
-  } catch {
-    // ignore parse errors
-  }
-  return 0;
 }
 
 function scheduleRetry(): void {
@@ -186,55 +199,65 @@ function scheduleRetry(): void {
   retryCount++;
   setState("CONNECTING");
 
-  logger.info({ retryCount, delay }, "Scheduling TikTok reconnect");
+  logger.info({ retryCount, delay, maxRetries: MAX_RETRIES }, "Scheduling TikTok reconnect");
 
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = setTimeout(() => {
     if (currentUsername) {
-      connectInternal(currentUsername).catch((err) => {
+      connectInternal(currentUsername, currentConnectOptions).catch((err) => {
         logger.error({ err }, "Retry connection failed");
+        scheduleRetry();
       });
     }
   }, delay);
 }
 
-async function connectInternal(username: string): Promise<void> {
+async function connectInternal(username: string, opts: ConnectOptions = {}): Promise<void> {
   if (connection) {
-    try {
-      connection.disconnect();
-    } catch {
-      // ignore
-    }
+    try { connection.disconnect(); } catch { /* ignore */ }
     connection = null;
   }
 
-  const conn = new WebcastPushConnection(username, {
-    processInitialData: true,
-    enableExtendedGiftInfo: true,
-    enableWebsocketUpgrade: true,
+  // Build connection options based on whether sessionId is provided
+  const baseOpts = {
+    processInitialData: false,
+    enableExtendedGiftInfo: false,
+    connectWithUniqueId: true,
     requestPollingIntervalMs: 2000,
-    sessionId: undefined,
-  });
+    fetchRoomInfoOnConnect: true,
+  } as const;
+
+  const conn = opts.sessionId
+    ? new TikTokLiveConnection(username, {
+        ...baseOpts,
+        sessionId: opts.sessionId,
+        ttTargetIdc: "maliva",
+        authenticateWs: false,
+      })
+    : new TikTokLiveConnection(username, {
+        ...baseOpts,
+        sessionId: null,
+      });
 
   connection = conn;
   setupConnectionEvents(conn);
-
   await conn.connect();
 }
 
-export async function connect(username: string): Promise<void> {
+export async function connect(username: string, opts: ConnectOptions = {}): Promise<void> {
   if (state === "LIVE" || state === "CONNECTING") {
     await disconnect();
   }
 
   currentUsername = username;
+  currentConnectOptions = opts;
   retryCount = 0;
   eventCount = 0;
   highLevelCount = 0;
   recentEvents.length = 0;
   setState("CONNECTING");
 
-  await connectInternal(username);
+  await connectInternal(username, opts);
 }
 
 export async function disconnect(): Promise<void> {
@@ -242,28 +265,18 @@ export async function disconnect(): Promise<void> {
     clearTimeout(retryTimer);
     retryTimer = null;
   }
-
   if (connection) {
-    try {
-      connection.disconnect();
-    } catch {
-      // ignore
-    }
+    try { connection.disconnect(); } catch { /* ignore */ }
     connection = null;
   }
-
   currentUsername = null;
+  currentConnectOptions = {};
   retryCount = 0;
   setState("OFFLINE");
 }
 
 export function getStatus() {
-  return {
-    state,
-    username: currentUsername,
-    eventCount,
-    highLevelCount,
-  };
+  return { state, username: currentUsername, eventCount, highLevelCount };
 }
 
 export function getSettings(): EffectSettings {
@@ -292,7 +305,6 @@ export function sendTestEffect(): void {
     timestamp: new Date().toISOString(),
     triggered: true,
   };
-
   emitToOverlay("high_level_join", { ...testEvent, settings });
   emitToAdmin("high_level_join", { ...testEvent, settings });
 }

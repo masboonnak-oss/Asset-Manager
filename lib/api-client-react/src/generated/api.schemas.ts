@@ -12,6 +12,11 @@ export interface HealthStatus {
 export interface TikTokConnectInput {
   /** TikTok username */
   username: string;
+  /**
+   * TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)
+   * @nullable
+   */
+  sessionId?: string | null;
 }
 
 /**
