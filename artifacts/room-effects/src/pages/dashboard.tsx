@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { 
-  useGetTikTokStatus, 
-  useGetRecentEvents, 
-  useConnectTikTok, 
+import {
+  useGetTikTokStatus,
+  useGetRecentEvents,
+  useConnectTikTok,
   useDisconnectTikTok,
   getGetTikTokStatusQueryKey,
-  getGetRecentEventsQueryKey
+  getGetRecentEventsQueryKey,
 } from "@workspace/api-client-react";
 import { getSocket } from "@/lib/socket";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,32 +14,49 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Activity, Radio, Users, MessageSquare, Zap, LogOut, Gift, Heart, UserPlus, Share2 } from "lucide-react";
+import {
+  Activity,
+  Radio,
+  MessageSquare,
+  Zap,
+  LogOut,
+  Gift,
+  Heart,
+  UserPlus,
+  Share2,
+  Users,
+  Gamepad2,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 type EventType = "join" | "chat" | "gift" | "like" | "follow" | "share";
 
-const EVENT_CONFIG: Record<EventType, { icon: React.ReactNode; label: string; color: string; bg: string }> = {
-  join:   { icon: <Users className="w-4 h-4" />,       label: "เข้าห้อง",  color: "text-blue-400",   bg: "bg-blue-500/10 border-blue-500/20" },
-  chat:   { icon: <MessageSquare className="w-4 h-4" />, label: "แชท",     color: "text-slate-400",  bg: "bg-white/5 border-white/5" },
-  gift:   { icon: <Gift className="w-4 h-4" />,         label: "ของขวัญ",  color: "text-pink-400",   bg: "bg-pink-500/10 border-pink-500/30" },
-  like:   { icon: <Heart className="w-4 h-4" />,        label: "ไลค์",     color: "text-red-400",    bg: "bg-red-500/10 border-red-500/20" },
-  follow: { icon: <UserPlus className="w-4 h-4" />,     label: "ติดตาม",   color: "text-green-400",  bg: "bg-green-500/10 border-green-500/20" },
-  share:  { icon: <Share2 className="w-4 h-4" />,       label: "แชร์",     color: "text-yellow-400", bg: "bg-yellow-500/10 border-yellow-500/20" },
+const EVENT_CONFIG: Record<
+  EventType,
+  { icon: React.ReactNode; label: string; color: string; rowCls: string }
+> = {
+  join:   { icon: <Users className="w-4 h-4" />,          label: "เข้าห้อง", color: "text-blue-400",   rowCls: "bg-blue-500/8 border-blue-500/20" },
+  chat:   { icon: <MessageSquare className="w-4 h-4" />,   label: "แชท",    color: "text-slate-400",  rowCls: "bg-white/4 border-white/8" },
+  gift:   { icon: <Gift className="w-4 h-4" />,            label: "ของขวัญ",color: "text-pink-400",   rowCls: "bg-pink-500/10 border-pink-500/30" },
+  like:   { icon: <Heart className="w-4 h-4" />,           label: "ไลค์",   color: "text-red-400",    rowCls: "bg-red-500/8 border-red-500/20" },
+  follow: { icon: <UserPlus className="w-4 h-4" />,        label: "ติดตาม", color: "text-green-400",  rowCls: "bg-green-500/8 border-green-500/20" },
+  share:  { icon: <Share2 className="w-4 h-4" />,          label: "แชร์",   color: "text-yellow-400", rowCls: "bg-yellow-500/8 border-yellow-500/20" },
 };
+
+const FILTER_TABS = ["all", "join", "chat", "gift", "like", "follow", "share"] as const;
+type FilterTab = (typeof FILTER_TABS)[number];
 
 export default function Dashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
-  const [filter, setFilter] = useState<"all" | EventType>("all");
+  const [filter, setFilter] = useState<FilterTab>("all");
 
   const { data: status } = useGetTikTokStatus({
-    query: { queryKey: getGetTikTokStatusQueryKey() }
+    query: { queryKey: getGetTikTokStatusQueryKey() },
   });
-
   const { data: recentEvents = [], isLoading: isEventsLoading } = useGetRecentEvents({
-    query: { queryKey: getGetRecentEventsQueryKey() }
+    query: { queryKey: getGetRecentEventsQueryKey() },
   });
 
   const connectTikTok = useConnectTikTok();
@@ -49,40 +66,25 @@ export default function Dashboard() {
     const socket = getSocket();
     socket.emit("join_admin");
 
-    const onConnectionState = (state: unknown) => {
-      queryClient.setQueryData(getGetTikTokStatusQueryKey(), state);
-    };
+    const onState = (s: unknown) => queryClient.setQueryData(getGetTikTokStatusQueryKey(), s);
+    const onEvent = (e: unknown) =>
+      queryClient.setQueryData(getGetRecentEventsQueryKey(), (old: unknown[] = []) =>
+        [e, ...old].slice(0, 100)
+      );
+    const onHighLevel = (e: { nickname: string; level: number }) =>
+      toast({ title: "✨ Level สูงเข้าห้อง!", description: `${e.nickname} (Lv.${e.level}) เข้าสู่ห้อง` });
+    const onGift = (e: { nickname: string; giftName: string; giftCount: number }) =>
+      toast({ title: "🎁 ได้รับของขวัญ!", description: `${e.nickname} ส่ง ${e.giftName} x${e.giftCount}` });
 
-    const onNewEvent = (event: unknown) => {
-      queryClient.setQueryData(getGetRecentEventsQueryKey(), (old: unknown[] = []) => {
-        return [event, ...old].slice(0, 100);
-      });
-    };
-
-    const onHighLevelJoin = (event: { nickname: string; level: number }) => {
-      toast({
-        title: "✨ Level สูงเข้าห้อง!",
-        description: `${event.nickname} (Level ${event.level}) เข้าสู่ห้อง`,
-      });
-    };
-
-    const onGiftReceived = (event: { nickname: string; giftName: string; giftCount: number }) => {
-      toast({
-        title: "🎁 ได้รับของขวัญ!",
-        description: `${event.nickname} ส่ง ${event.giftName} x${event.giftCount}`,
-      });
-    };
-
-    socket.on("connection_state", onConnectionState);
-    socket.on("new_event", onNewEvent);
-    socket.on("high_level_join", onHighLevelJoin);
-    socket.on("gift_received", onGiftReceived);
-
+    socket.on("connection_state", onState);
+    socket.on("new_event", onEvent);
+    socket.on("high_level_join", onHighLevel);
+    socket.on("gift_received", onGift);
     return () => {
-      socket.off("connection_state", onConnectionState);
-      socket.off("new_event", onNewEvent);
-      socket.off("high_level_join", onHighLevelJoin);
-      socket.off("gift_received", onGiftReceived);
+      socket.off("connection_state", onState);
+      socket.off("new_event", onEvent);
+      socket.off("high_level_join", onHighLevel);
+      socket.off("gift_received", onGift);
     };
   }, [queryClient, toast]);
 
@@ -96,13 +98,8 @@ export default function Dashboard() {
           toast({ title: "กำลังเชื่อมต่อ..." });
           queryClient.invalidateQueries({ queryKey: getGetTikTokStatusQueryKey() });
         },
-        onError: () => {
-          toast({ 
-            title: "เกิดข้อผิดพลาด", 
-            description: "ตรวจสอบ username และลองใหม่อีกครั้ง",
-            variant: "destructive"
-          });
-        }
+        onError: () =>
+          toast({ title: "เกิดข้อผิดพลาด", description: "ตรวจสอบ username แล้วลองใหม่", variant: "destructive" }),
       }
     );
   };
@@ -112,75 +109,81 @@ export default function Dashboard() {
       onSuccess: () => {
         toast({ title: "ตัดการเชื่อมต่อแล้ว" });
         queryClient.invalidateQueries({ queryKey: getGetTikTokStatusQueryKey() });
-      }
+      },
     });
   };
 
   const isLive = status?.state === "LIVE";
   const isConnecting = status?.state === "CONNECTING";
-
-  const filteredEvents = filter === "all"
-    ? recentEvents
-    : recentEvents.filter((e) => e.type === filter);
+  const filteredEvents =
+    filter === "all" ? recentEvents : recentEvents.filter((e) => e.type === filter);
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground drop-shadow-[0_0_8px_rgba(255,255,255,0.3)]">
-          แดชบอร์ด
-        </h1>
-        <p className="text-muted-foreground mt-1">ควบคุมและตรวจสอบสถานะการเชื่อมต่อ TikTok LIVE</p>
+    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4 md:space-y-6">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-primary/20 flex items-center justify-center shadow-[0_0_12px_rgba(155,81,224,0.4)] md:hidden">
+          <Gamepad2 className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-black text-foreground neon-text-purple tracking-wider">
+            DASHBOARD
+          </h1>
+          <p className="text-xs md:text-sm text-muted-foreground">ควบคุม TikTok LIVE แบบเรียลไทม์</p>
+        </div>
       </div>
 
-      {/* Connection + stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="col-span-1 md:col-span-2 border-primary/20 bg-card/40 backdrop-blur-xl shadow-[0_0_15px_rgba(155,81,224,0.1)]">
-          <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Radio className="w-5 h-5 text-primary" />
+      {/* Connect card + stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+        {/* Connect card */}
+        <Card className="md:col-span-2 border-primary/25 bg-card/40 backdrop-blur-xl shadow-[0_0_20px_rgba(155,81,224,0.08)] neon-card-purple">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+              <Radio className="w-4 h-4 md:w-5 md:h-5 text-primary drop-shadow-[0_0_6px_rgba(155,81,224,0.8)]" />
               การเชื่อมต่อ TikTok LIVE
             </CardTitle>
           </CardHeader>
           <CardContent>
             {isLive ? (
-              <div className="flex items-center justify-between p-4 rounded-lg bg-primary/10 border border-primary/30">
-                <div className="flex items-center gap-4">
-                  <div className="relative flex h-4 w-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl bg-green-500/10 border border-green-500/30 shadow-[0_0_15px_rgba(34,197,94,0.1)]">
+                <div className="flex items-center gap-3">
+                  <div className="relative flex h-4 w-4 shrink-0">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-4 w-4 bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]" />
+                    <span className="relative inline-flex rounded-full h-4 w-4 bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.9)]" />
                   </div>
                   <div>
-                    <p className="font-semibold text-lg">{status?.username}</p>
-                    <p className="text-sm text-muted-foreground">กำลังถ่ายทอดสด</p>
+                    <p className="font-bold text-base md:text-lg text-green-300">@{status?.username}</p>
+                    <p className="text-xs text-muted-foreground">กำลังถ่ายทอดสด</p>
                   </div>
                 </div>
                 <Button
                   variant="destructive"
+                  size="sm"
                   onClick={handleDisconnect}
                   disabled={disconnectTikTok.isPending}
                   data-testid="btn-disconnect"
-                  className="shadow-[0_0_10px_rgba(239,68,68,0.5)]"
+                  className="w-full sm:w-auto shadow-[0_0_10px_rgba(239,68,68,0.4)]"
                 >
                   <LogOut className="w-4 h-4 mr-2" />
                   ตัดการเชื่อมต่อ
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handleConnect} className="flex gap-3">
+              <form onSubmit={handleConnect} className="flex flex-col sm:flex-row gap-3">
                 <Input
                   placeholder="ใส่ TikTok Username ของคนที่ไลฟ์..."
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   disabled={isConnecting || connectTikTok.isPending}
                   data-testid="input-username"
-                  className="bg-background/50 border-white/10 text-lg py-6 focus-visible:ring-primary focus-visible:border-primary"
+                  className="bg-background/60 border-primary/20 text-sm md:text-base py-5 md:py-6 focus-visible:ring-primary focus-visible:border-primary placeholder:text-muted-foreground/50"
                 />
                 <Button
                   type="submit"
                   size="lg"
                   disabled={isConnecting || connectTikTok.isPending || !username.trim()}
                   data-testid="btn-connect"
-                  className="py-6 px-8 font-bold shadow-[0_0_15px_rgba(155,81,224,0.4)] shrink-0"
+                  className="py-5 md:py-6 px-6 md:px-8 font-bold shadow-[0_0_20px_rgba(155,81,224,0.4)] shrink-0 neon-btn-purple"
                 >
                   {isConnecting || connectTikTok.isPending ? (
                     <Activity className="w-5 h-5 mr-2 animate-spin" />
@@ -191,89 +194,81 @@ export default function Dashboard() {
                 </Button>
               </form>
             )}
+
+            {/* Connecting state indicator */}
+            {isConnecting && (
+              <p className="text-xs text-primary/70 mt-3 flex items-center gap-1.5">
+                <Activity className="w-3 h-3 animate-spin" />
+                กำลังเชื่อมต่อกับ TikTok LIVE...
+              </p>
+            )}
           </CardContent>
         </Card>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 gap-3">
-          <Card className="bg-card/40 backdrop-blur-xl border-white/5">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">เหตุการณ์ทั้งหมด</p>
-                <p className="text-3xl font-bold text-white">{status?.eventCount ?? 0}</p>
-              </div>
-              <div className="w-11 h-11 rounded-full bg-blue-500/20 flex items-center justify-center">
-                <Activity className="w-5 h-5 text-blue-400" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-card/40 backdrop-blur-xl border-pink-500/20">
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">ของขวัญที่ได้รับ</p>
-                <p className="text-3xl font-bold text-pink-400 drop-shadow-[0_0_8px_rgba(236,72,153,0.6)]">
-                  {status?.giftCount ?? 0}
-                </p>
-              </div>
-              <div className="w-11 h-11 rounded-full bg-pink-500/20 flex items-center justify-center">
-                <Gift className="w-5 h-5 text-pink-400" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-card/40 backdrop-blur-xl border-primary/20 relative overflow-hidden">
-            <div className="absolute inset-0 bg-primary/5" />
-            <CardContent className="p-5 flex items-center justify-between relative z-10">
-              <div>
-                <p className="text-xs text-muted-foreground">Level สูงที่เข้าห้อง</p>
-                <p className="text-3xl font-bold text-primary drop-shadow-[0_0_8px_rgba(155,81,224,0.6)]">
-                  {status?.highLevelCount ?? 0}
-                </p>
-              </div>
-              <div className="w-11 h-11 rounded-full bg-primary/20 flex items-center justify-center shadow-[0_0_15px_rgba(155,81,224,0.4)]">
-                <Zap className="w-5 h-5 text-primary" />
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-3 md:grid-cols-1 gap-3 md:gap-3">
+          <StatCard
+            label="เหตุการณ์"
+            value={status?.eventCount ?? 0}
+            icon={<Activity className="w-5 h-5 text-blue-400" />}
+            glow="bg-blue-500/20"
+          />
+          <StatCard
+            label="ของขวัญ"
+            value={status?.giftCount ?? 0}
+            icon={<Gift className="w-5 h-5 text-pink-400" />}
+            glow="bg-pink-500/20"
+            valueColor="text-pink-400"
+            shadow="shadow-[0_0_8px_rgba(236,72,153,0.5)]"
+          />
+          <StatCard
+            label="Level สูง"
+            value={status?.highLevelCount ?? 0}
+            icon={<Zap className="w-5 h-5 text-primary" />}
+            glow="bg-primary/20"
+            valueColor="text-primary"
+            shadow="shadow-[0_0_8px_rgba(155,81,224,0.6)]"
+          />
         </div>
       </div>
 
       {/* Event feed */}
       <Card className="border-white/5 bg-card/40 backdrop-blur-xl">
-        <CardHeader>
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="w-5 h-5 text-secondary" />
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+              <Activity className="w-4 h-4 md:w-5 md:h-5 text-secondary drop-shadow-[0_0_6px_rgba(236,72,153,0.8)]" />
               เหตุการณ์แบบเรียลไทม์
             </CardTitle>
-            {/* Filter tabs */}
-            <div className="flex gap-1.5 flex-wrap">
-              {(["all", "join", "chat", "gift", "like", "follow", "share"] as const).map((f) => (
+            {/* Filter tabs — horizontal scroll on mobile */}
+            <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar -mx-1 px-1">
+              {FILTER_TABS.map((f) => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                  className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition-all tracking-wide ${
                     filter === f
-                      ? "bg-primary text-primary-foreground shadow-[0_0_8px_rgba(155,81,224,0.5)]"
-                      : "bg-white/5 text-muted-foreground hover:bg-white/10"
+                      ? "bg-primary text-white shadow-[0_0_10px_rgba(155,81,224,0.6)] scale-105"
+                      : "bg-white/5 text-muted-foreground hover:bg-white/10 active:scale-95"
                   }`}
                 >
-                  {f === "all" ? "ทั้งหมด" : EVENT_CONFIG[f].label}
+                  {f === "all" ? "ทั้งหมด" : EVENT_CONFIG[f as EventType].label}
                 </button>
               ))}
             </div>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="h-[450px] overflow-y-auto pr-2 space-y-2 custom-scrollbar">
+        <CardContent className="pt-0">
+          <div className="h-[360px] md:h-[420px] overflow-y-auto pr-1 space-y-2 custom-scrollbar">
             {isEventsLoading ? (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                <Activity className="w-6 h-6 animate-spin mr-2" />
+              <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
+                <Activity className="w-5 h-5 animate-spin" />
                 กำลังโหลด...
               </div>
             ) : filteredEvents.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                <MessageSquare className="w-10 h-10 mb-3 opacity-20" />
-                <p>ยังไม่มีเหตุการณ์</p>
+              <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2">
+                <MessageSquare className="w-10 h-10 opacity-10" />
+                <p className="text-sm">ยังไม่มีเหตุการณ์</p>
               </div>
             ) : (
               <AnimatePresence initial={false}>
@@ -283,42 +278,41 @@ export default function Dashboard() {
                   return (
                     <motion.div
                       key={event.id}
-                      initial={{ opacity: 0, y: -16, scale: 0.97 }}
+                      initial={{ opacity: 0, y: -12, scale: 0.97 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
-                      transition={{ duration: 0.18 }}
-                      className={`p-3 rounded-lg border flex items-start gap-3 ${
+                      transition={{ duration: 0.16 }}
+                      className={`p-3 rounded-xl border flex items-start gap-3 ${
                         isHighlight
                           ? event.type === "gift"
-                            ? "bg-pink-500/10 border-pink-500/30 shadow-[0_0_10px_rgba(236,72,153,0.15)]"
-                            : "bg-primary/10 border-primary/40 shadow-[0_0_10px_rgba(155,81,224,0.2)]"
-                          : cfg.bg
+                            ? "bg-pink-500/10 border-pink-500/30 shadow-[0_0_12px_rgba(236,72,153,0.12)]"
+                            : "bg-primary/10 border-primary/35 shadow-[0_0_12px_rgba(155,81,224,0.15)]"
+                          : cfg.rowCls
                       }`}
                     >
-                      {/* Icon */}
-                      <div className={`shrink-0 mt-0.5 ${isHighlight && event.type !== "gift" ? "text-primary" : cfg.color}`}>
+                      <div className={`shrink-0 mt-0.5 ${isHighlight && event.type !== "gift" ? "text-primary drop-shadow-[0_0_4px_rgba(155,81,224,0.8)]" : event.type === "gift" ? "text-pink-400 drop-shadow-[0_0_4px_rgba(236,72,153,0.8)]" : cfg.color}`}>
                         {cfg.icon}
                       </div>
-
-                      {/* Content */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-foreground truncate">
+                          <span className="font-bold text-sm text-foreground truncate max-w-[140px] sm:max-w-none">
                             {event.nickname}
                           </span>
                           {event.level > 0 && (
                             <Badge
                               variant={event.triggered ? "default" : "secondary"}
-                              className={`text-xs ${event.triggered ? "shadow-[0_0_6px_rgba(155,81,224,0.5)]" : ""}`}
+                              className={`text-[10px] px-1.5 py-0 ${event.triggered ? "shadow-[0_0_6px_rgba(155,81,224,0.5)]" : ""}`}
                             >
                               Lv.{event.level}
                             </Badge>
                           )}
-                          <span className="text-xs text-muted-foreground ml-auto whitespace-nowrap">
+                          <span className="text-[10px] text-muted-foreground ml-auto whitespace-nowrap tabular-nums">
                             {new Date(event.timestamp).toLocaleTimeString("th-TH")}
                           </span>
                         </div>
-                        <p className={`text-sm mt-0.5 break-words ${event.type === "gift" ? "text-pink-300" : "text-muted-foreground"}`}>
-                          {event.type === "gift" ? `🎁 ${event.message}${event.diamondCount ? ` (${event.diamondCount} 💎)` : ""}` : event.message}
+                        <p className={`text-xs md:text-sm mt-0.5 break-words leading-relaxed ${event.type === "gift" ? "text-pink-300" : "text-muted-foreground"}`}>
+                          {event.type === "gift"
+                            ? `🎁 ${event.message}${event.diamondCount ? ` · 💎 ${event.diamondCount}` : ""}`
+                            : event.message}
                         </p>
                       </div>
                     </motion.div>
@@ -330,5 +324,35 @@ export default function Dashboard() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  icon,
+  glow,
+  valueColor = "text-white",
+  shadow = "",
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  glow: string;
+  valueColor?: string;
+  shadow?: string;
+}) {
+  return (
+    <Card className="bg-card/40 backdrop-blur-xl border-white/5">
+      <CardContent className="p-3 md:p-5 flex items-center gap-3 md:gap-0 md:justify-between">
+        <div className={`order-last md:order-none w-9 h-9 md:w-11 md:h-11 rounded-full ${glow} flex items-center justify-center shrink-0`}>
+          {icon}
+        </div>
+        <div>
+          <p className="text-[10px] md:text-xs text-muted-foreground leading-none">{label}</p>
+          <p className={`text-xl md:text-2xl font-black mt-0.5 ${valueColor} ${shadow}`}>{value}</p>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

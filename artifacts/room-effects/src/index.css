@@ -145,4 +145,86 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+
+  /* Hide scrollbar but keep scroll on filter tabs */
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Custom scrollbar for event feed */
+  .custom-scrollbar::-webkit-scrollbar { width: 3px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(155, 81, 224, 0.3);
+    border-radius: 99px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(155, 81, 224, 0.6);
+  }
+
+  /* Safe area for bottom nav on iPhone */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@layer utilities {
+  /* Neon glow text */
+  .neon-text-purple {
+    color: hsl(270 80% 72%);
+    text-shadow:
+      0 0 6px rgba(155, 81, 224, 0.9),
+      0 0 20px rgba(155, 81, 224, 0.4);
+  }
+  .neon-text-pink {
+    color: hsl(330 70% 65%);
+    text-shadow:
+      0 0 6px rgba(236, 72, 153, 0.9),
+      0 0 20px rgba(236, 72, 153, 0.4);
+  }
+
+  /* Neon card borders */
+  .neon-card-purple {
+    box-shadow:
+      0 0 0 1px rgba(155, 81, 224, 0.15),
+      0 0 20px rgba(155, 81, 224, 0.06),
+      inset 0 0 20px rgba(155, 81, 224, 0.02);
+  }
+  .neon-card-pink {
+    box-shadow:
+      0 0 0 1px rgba(236, 72, 153, 0.15),
+      0 0 20px rgba(236, 72, 153, 0.06),
+      inset 0 0 20px rgba(236, 72, 153, 0.02);
+  }
+
+  /* Neon button */
+  .neon-btn-purple {
+    background: linear-gradient(135deg, hsl(270 80% 55%), hsl(290 70% 50%));
+    box-shadow:
+      0 0 15px rgba(155, 81, 224, 0.5),
+      0 0 40px rgba(155, 81, 224, 0.2),
+      inset 0 1px 0 rgba(255,255,255,0.15);
+    transition: box-shadow 0.2s, transform 0.1s;
+  }
+  .neon-btn-purple:hover:not(:disabled) {
+    box-shadow:
+      0 0 25px rgba(155, 81, 224, 0.7),
+      0 0 60px rgba(155, 81, 224, 0.3),
+      inset 0 1px 0 rgba(255,255,255,0.2);
+    transform: translateY(-1px);
+  }
+  .neon-btn-purple:active:not(:disabled) {
+    transform: translateY(0px) scale(0.98);
+  }
+
+  /* Scanline CRT effect */
+  .scanlines {
+    background-image: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+  }
 }
