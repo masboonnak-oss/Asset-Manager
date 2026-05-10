@@ -1,5 +1,10 @@
+/**
+ * TikTok LIVE Manager
+ * ใช้ TikTokConnectionWrapper (porting จาก TikTok-Chat-Reader) เป็น capture layer
+ * WebcastPushConnection → auto-reconnect → event relay → Socket.IO rooms
+ */
+
 import {
-  TikTokLiveConnection,
   WebcastEvent,
   ControlEvent,
 } from "tiktok-live-connector";
@@ -15,6 +20,9 @@ import type {
 } from "tiktok-live-connector";
 import { logger } from "./logger";
 import { emitToOverlay, emitToAdmin, emitToAll } from "./socket";
+import { TikTokConnectionWrapper } from "./connection-wrapper";
+
+// ─── Public Types ─────────────────────────────────────────────────────────────
 
 export type ConnectionState = "OFFLINE" | "CONNECTING" | "LIVE";
 
@@ -40,15 +48,18 @@ export interface EffectSettings {
   soundEnabled: boolean;
 }
 
-let connection: TikTokLiveConnection | null = null;
+// ─── State ────────────────────────────────────────────────────────────────────
+
+let wrapper: TikTokConnectionWrapper | null = null;
 let state: ConnectionState = "OFFLINE";
 let currentUsername: string | null = null;
-let retryCount = 0;
-const MAX_RETRIES = 3;
-let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 const recentEvents: TikTokEvent[] = [];
 const MAX_EVENTS = 100;
+
+let eventCount = 0;
+let highLevelCount = 0;
+let giftCount = 0;
 
 let settings: EffectSettings = {
   minLevel: 20,
@@ -56,9 +67,7 @@ let settings: EffectSettings = {
   soundEnabled: true,
 };
 
-let eventCount = 0;
-let highLevelCount = 0;
-let giftCount = 0;
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -78,9 +87,7 @@ function setState(newState: ConnectionState): void {
 
 function addEvent(event: TikTokEvent): void {
   recentEvents.unshift(event);
-  if (recentEvents.length > MAX_EVENTS) {
-    recentEvents.pop();
-  }
+  if (recentEvents.length > MAX_EVENTS) recentEvents.pop();
   eventCount++;
   emitToAdmin("new_event", event);
   emitToAll("connection_state", { state, username: currentUsername, eventCount, highLevelCount, giftCount });
@@ -92,10 +99,7 @@ function handleHighLevelUser(event: TikTokEvent): void {
   const payload = { ...event, settings };
   emitToOverlay("high_level_join", payload);
   emitToAdmin("high_level_join", payload);
-  logger.info(
-    { nickname: event.nickname, level: event.level },
-    "High level user joined — effect triggered"
-  );
+  logger.info({ nickname: event.nickname, level: event.level }, "High level user — effect triggered");
 }
 
 function getProfilePicUrl(pic: Image | undefined): string | null {
@@ -115,9 +119,7 @@ function extractFromUser(user: User | undefined): {
   level: number;
   profilePictureUrl: string | null;
 } {
-  if (!user) {
-    return { nickname: "Unknown", username: "", level: 0, profilePictureUrl: null };
-  }
+  if (!user) return { nickname: "Unknown", username: "", level: 0, profilePictureUrl: null };
   return {
     nickname: user.nickname || "Unknown",
     username: user.uniqueId || "",
@@ -150,28 +152,34 @@ function baseEvent(
   };
 }
 
-function setupConnectionEvents(conn: TikTokLiveConnection): void {
-  conn.on(ControlEvent.CONNECTED, () => {
+// ─── Event Wiring ─────────────────────────────────────────────────────────────
+
+function wireEvents(w: TikTokConnectionWrapper): void {
+  const conn = w.connection;
+
+  // ── Control ────────────────────────────────────────────────────────────────
+
+  // connected (wrapper emits 'connected' once)
+  w.once("connected", () => {
     logger.info({ username: currentUsername }, "TikTok LIVE connected");
-    retryCount = 0;
     setState("LIVE");
   });
 
-  conn.on(ControlEvent.DISCONNECTED, () => {
-    logger.info("TikTok LIVE disconnected");
+  // disconnected (wrapper emits when giving up / stream ended)
+  w.once("disconnected", (reason: string) => {
+    logger.warn({ username: currentUsername, reason }, "TikTok LIVE disconnected");
     if (state !== "OFFLINE") {
-      scheduleRetry();
+      setState("OFFLINE");
     }
   });
 
-  conn.on(ControlEvent.ERROR, (err: unknown) => {
-    logger.error({ err }, "TikTok connection error");
-    if (state !== "OFFLINE") {
-      scheduleRetry();
-    }
+  // stream ended → relay to admin
+  conn.on(WebcastEvent.STREAM_END, () => {
+    logger.info("TikTok stream ended");
+    emitToAdmin("stream_end", { username: currentUsername });
   });
 
-  // คนเข้าห้อง
+  // ── เข้าห้อง (member join) ────────────────────────────────────────────────
   conn.on(WebcastEvent.MEMBER, (data: WebcastMemberMessage) => {
     const { level } = extractFromUser(data.user);
     const triggered = level >= settings.minLevel;
@@ -181,12 +189,10 @@ function setupConnectionEvents(conn: TikTokLiveConnection): void {
     });
     addEvent(event);
     emitToAdmin("room_join", event);
-    if (triggered) {
-      handleHighLevelUser(event);
-    }
+    if (triggered) handleHighLevelUser(event);
   });
 
-  // แชท
+  // ── แชท (chat) ────────────────────────────────────────────────────────────
   conn.on(WebcastEvent.CHAT, (data: WebcastChatMessage) => {
     const event = baseEvent("chat", data.user, {
       message: data.comment || "",
@@ -194,10 +200,12 @@ function setupConnectionEvents(conn: TikTokLiveConnection): void {
     addEvent(event);
   });
 
-  // ของขวัญ
+  // ── ของขวัญ (gift) ────────────────────────────────────────────────────────
+  // ส่งเฉพาะเมื่อ combo จบ (repeatEnd === 1) หรือ gift แบบ one-shot
   conn.on(WebcastEvent.GIFT, (data: WebcastGiftMessage) => {
-    // repeatEnd === 1 หมายถึง combo สิ้นสุดแล้ว (ไม่ต้องนับทุก packet)
-    if (data.repeatEnd !== 1 && data.giftDetails?.combo) return;
+    // repeatEnd === 0 หมายถึง combo ยังไม่จบ (pending streak) → รอก่อน
+    const isPendingStreak = !data.repeatEnd && (data.comboCount ?? 0) > 0;
+    if (isPendingStreak) return;
 
     const giftName = data.giftDetails?.giftName ?? `Gift #${data.giftId}`;
     const count = data.repeatCount || data.comboCount || 1;
@@ -217,7 +225,7 @@ function setupConnectionEvents(conn: TikTokLiveConnection): void {
     logger.info({ nickname: event.nickname, giftName, count, diamonds }, "Gift received");
   });
 
-  // ไลค์
+  // ── ไลค์ (like) ───────────────────────────────────────────────────────────
   conn.on(WebcastEvent.LIKE, (data: WebcastLikeMessage) => {
     const event = baseEvent("like", data.user, {
       likeCount: data.likeCount || 1,
@@ -226,7 +234,7 @@ function setupConnectionEvents(conn: TikTokLiveConnection): void {
     addEvent(event);
   });
 
-  // ติดตาม
+  // ── ติดตาม (follow) ───────────────────────────────────────────────────────
   conn.on(WebcastEvent.FOLLOW, (data: WebcastSocialMessage) => {
     const event = baseEvent("follow", data.user, {
       message: "กดติดตาม",
@@ -234,7 +242,7 @@ function setupConnectionEvents(conn: TikTokLiveConnection): void {
     addEvent(event);
   });
 
-  // แชร์
+  // ── แชร์ (share) ──────────────────────────────────────────────────────────
   conn.on(WebcastEvent.SHARE, (data: WebcastSocialMessage) => {
     const event = baseEvent("share", data.user, {
       message: "แชร์ไลฟ์",
@@ -243,80 +251,34 @@ function setupConnectionEvents(conn: TikTokLiveConnection): void {
   });
 }
 
-function scheduleRetry(): void {
-  if (retryCount >= MAX_RETRIES) {
-    logger.warn({ retryCount }, "Max retries reached, giving up");
-    setState("OFFLINE");
-    currentUsername = null;
-    connection = null;
-    retryCount = 0;
-    return;
-  }
-
-  const delay = Math.pow(2, retryCount) * 3000;
-  retryCount++;
-  setState("CONNECTING");
-
-  logger.info({ retryCount, delay, maxRetries: MAX_RETRIES }, "Scheduling TikTok reconnect");
-
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = setTimeout(() => {
-    if (currentUsername) {
-      connectInternal(currentUsername).catch((err) => {
-        logger.error({ err }, "Retry connection failed");
-        scheduleRetry();
-      });
-    }
-  }, delay);
-}
-
-async function connectInternal(username: string): Promise<void> {
-  if (connection) {
-    try { connection.disconnect(); } catch { /* ignore */ }
-    connection = null;
-  }
-
-  const conn = new TikTokLiveConnection(username, {
-    sessionId: null,
-    processInitialData: false,
-    enableExtendedGiftInfo: true,
-    connectWithUniqueId: true,
-    requestPollingIntervalMs: 2000,
-    fetchRoomInfoOnConnect: true,
-  });
-
-  connection = conn;
-  setupConnectionEvents(conn);
-  await conn.connect();
-}
+// ─── Public API ───────────────────────────────────────────────────────────────
 
 export async function connect(username: string): Promise<void> {
-  if (state === "LIVE" || state === "CONNECTING") {
-    await disconnect();
+  // ปิด session เก่าก่อน
+  if (wrapper) {
+    wrapper.disconnect();
+    wrapper = null;
   }
 
   currentUsername = username;
-  retryCount = 0;
   eventCount = 0;
   highLevelCount = 0;
   giftCount = 0;
   recentEvents.length = 0;
   setState("CONNECTING");
 
-  await connectInternal(username);
+  // สร้าง wrapper ใหม่ (WebcastPushConnection + auto-reconnect)
+  wrapper = new TikTokConnectionWrapper(username);
+  wireEvents(wrapper);
+  wrapper.connect();
 }
 
 export async function disconnect(): Promise<void> {
-  if (retryTimer) {
-    clearTimeout(retryTimer);
-    retryTimer = null;
-  }
-  if (connection) {
-    try { connection.disconnect(); } catch { /* ignore */ }
-    connection = null;
+  if (wrapper) {
+    wrapper.disconnect();
+    wrapper = null;
   }
   currentUsername = null;
-  retryCount = 0;
   setState("OFFLINE");
 }
 
