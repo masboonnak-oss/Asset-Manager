@@ -79,10 +79,10 @@ export default function Dashboard() {
           toast({ title: "กำลังเชื่อมต่อ..." });
           queryClient.invalidateQueries({ queryKey: getGetTikTokStatusQueryKey() });
         },
-        onError: (err) => {
+        onError: () => {
           toast({ 
             title: "เกิดข้อผิดพลาด", 
-            description: err.error?.error || "ไม่สามารถเชื่อมต่อได้",
+            description: "ไม่สามารถเชื่อมต่อได้ กรุณาตรวจสอบ username",
             variant: "destructive"
           });
         }

@@ -26,7 +26,7 @@ export default function Settings() {
   const updateSettings = useUpdateTikTokSettings();
   const testEffect = useTestEffect();
 
-  const handleUpdate = (updates: Partial<typeof settings>) => {
+  const handleUpdate = (updates: { minLevel?: number; effectsEnabled?: boolean; soundEnabled?: boolean }) => {
     updateSettings.mutate(
       { data: updates },
       {
