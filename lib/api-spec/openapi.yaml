@@ -126,7 +126,7 @@ paths:
       operationId: getRecentEvents
       tags: [tiktok]
       summary: ดูรายการ event ล่าสุด
-      description: ดูรายการคนเข้าห้องและ chat events ล่าสุด
+      description: ดูรายการคนเข้าห้อง, chat, ของขวัญ events ล่าสุด
       responses:
         "200":
           description: รายการ events
@@ -152,10 +152,7 @@ components:
       properties:
         username:
           type: string
-          description: TikTok username
-        sessionId:
-          type: ["string", "null"]
-          description: TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)
+          description: TikTok username ของคนที่กำลังไลฟ์
     TikTokConnectionStatus:
       type: object
       required:
@@ -163,6 +160,7 @@ components:
         - username
         - eventCount
         - highLevelCount
+        - giftCount
       properties:
         state:
           type: string
@@ -177,6 +175,9 @@ components:
         highLevelCount:
           type: integer
           description: จำนวนคน Level 20+ ที่เข้าห้อง
+        giftCount:
+          type: integer
+          description: จำนวนของขวัญที่ได้รับ
     EffectSettings:
       type: object
       required:
@@ -218,7 +219,7 @@ components:
           type: string
         type:
           type: string
-          enum: [join, chat]
+          enum: [join, chat, gift, like, follow, share]
         nickname:
           type: string
         username:
@@ -229,6 +230,14 @@ components:
           type: ["string", "null"]
         message:
           type: ["string", "null"]
+        giftName:
+          type: ["string", "null"]
+        giftCount:
+          type: ["integer", "null"]
+        diamondCount:
+          type: ["integer", "null"]
+        likeCount:
+          type: ["integer", "null"]
         timestamp:
           type: string
         triggered:

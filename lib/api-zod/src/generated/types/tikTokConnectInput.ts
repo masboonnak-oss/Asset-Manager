@@ -7,11 +7,6 @@
  */
 
 export interface TikTokConnectInput {
-  /** TikTok username */
+  /** TikTok username ของคนที่กำลังไลฟ์ */
   username: string;
-  /**
-   * TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)
-   * @nullable
-   */
-  sessionId?: string | null;
 }

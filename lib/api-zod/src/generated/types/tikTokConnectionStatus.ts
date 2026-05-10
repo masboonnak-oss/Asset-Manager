@@ -19,4 +19,6 @@ export interface TikTokConnectionStatus {
   eventCount: number;
   /** จำนวนคน Level 20+ ที่เข้าห้อง */
   highLevelCount: number;
+  /** จำนวนของขวัญที่ได้รับ */
+  giftCount: number;
 }

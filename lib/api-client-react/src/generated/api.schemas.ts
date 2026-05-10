@@ -10,13 +10,8 @@ export interface HealthStatus {
 }
 
 export interface TikTokConnectInput {
-  /** TikTok username */
+  /** TikTok username ของคนที่กำลังไลฟ์ */
   username: string;
-  /**
-   * TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)
-   * @nullable
-   */
-  sessionId?: string | null;
 }
 
 /**
@@ -43,6 +38,8 @@ export interface TikTokConnectionStatus {
   eventCount: number;
   /** จำนวนคน Level 20+ ที่เข้าห้อง */
   highLevelCount: number;
+  /** จำนวนของขวัญที่ได้รับ */
+  giftCount: number;
 }
 
 export interface EffectSettings {
@@ -66,6 +63,10 @@ export type TikTokEventType =
 export const TikTokEventType = {
   join: "join",
   chat: "chat",
+  gift: "gift",
+  like: "like",
+  follow: "follow",
+  share: "share",
 } as const;
 
 export interface TikTokEvent {
@@ -78,6 +79,14 @@ export interface TikTokEvent {
   profilePictureUrl: string | null;
   /** @nullable */
   message?: string | null;
+  /** @nullable */
+  giftName?: string | null;
+  /** @nullable */
+  giftCount?: number | null;
+  /** @nullable */
+  diamondCount?: number | null;
+  /** @nullable */
+  likeCount?: number | null;
   timestamp: string;
   triggered: boolean;
 }

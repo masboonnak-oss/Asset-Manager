@@ -20,11 +20,7 @@ export const HealthCheckResponse = zod.object({
  * @summary เชื่อมต่อ TikTok LIVE
  */
 export const ConnectTikTokBody = zod.object({
-  username: zod.string().describe("TikTok username"),
-  sessionId: zod
-    .string()
-    .nullish()
-    .describe("TikTok session cookie (optional — ช่วยให้เชื่อมต่อได้ดีขึ้น)"),
+  username: zod.string().describe("TikTok username ของคนที่กำลังไลฟ์"),
 });
 
 export const ConnectTikTokResponse = zod.object({
@@ -34,6 +30,7 @@ export const ConnectTikTokResponse = zod.object({
   username: zod.string().nullable().describe("Username ที่เชื่อมต่ออยู่"),
   eventCount: zod.number().describe("จำนวน events ทั้งหมด"),
   highLevelCount: zod.number().describe("จำนวนคน Level 20+ ที่เข้าห้อง"),
+  giftCount: zod.number().describe("จำนวนของขวัญที่ได้รับ"),
 });
 
 /**
@@ -47,6 +44,7 @@ export const DisconnectTikTokResponse = zod.object({
   username: zod.string().nullable().describe("Username ที่เชื่อมต่ออยู่"),
   eventCount: zod.number().describe("จำนวน events ทั้งหมด"),
   highLevelCount: zod.number().describe("จำนวนคน Level 20+ ที่เข้าห้อง"),
+  giftCount: zod.number().describe("จำนวนของขวัญที่ได้รับ"),
 });
 
 /**
@@ -60,6 +58,7 @@ export const GetTikTokStatusResponse = zod.object({
   username: zod.string().nullable().describe("Username ที่เชื่อมต่ออยู่"),
   eventCount: zod.number().describe("จำนวน events ทั้งหมด"),
   highLevelCount: zod.number().describe("จำนวนคน Level 20+ ที่เข้าห้อง"),
+  giftCount: zod.number().describe("จำนวนของขวัญที่ได้รับ"),
 });
 
 /**
@@ -97,17 +96,21 @@ export const TestEffectResponse = zod.object({
 });
 
 /**
- * ดูรายการคนเข้าห้องและ chat events ล่าสุด
+ * ดูรายการคนเข้าห้อง, chat, ของขวัญ events ล่าสุด
  * @summary ดูรายการ event ล่าสุด
  */
 export const GetRecentEventsResponseItem = zod.object({
   id: zod.string(),
-  type: zod.enum(["join", "chat"]),
+  type: zod.enum(["join", "chat", "gift", "like", "follow", "share"]),
   nickname: zod.string(),
   username: zod.string(),
   level: zod.number(),
   profilePictureUrl: zod.string().nullable(),
   message: zod.string().nullish(),
+  giftName: zod.string().nullish(),
+  giftCount: zod.number().nullish(),
+  diamondCount: zod.number().nullish(),
+  likeCount: zod.number().nullish(),
   timestamp: zod.string(),
   triggered: zod.boolean(),
 });

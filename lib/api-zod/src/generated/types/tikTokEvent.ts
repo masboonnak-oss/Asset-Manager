@@ -17,6 +17,14 @@ export interface TikTokEvent {
   profilePictureUrl: string | null;
   /** @nullable */
   message?: string | null;
+  /** @nullable */
+  giftName?: string | null;
+  /** @nullable */
+  giftCount?: number | null;
+  /** @nullable */
+  diamondCount?: number | null;
+  /** @nullable */
+  likeCount?: number | null;
   timestamp: string;
   triggered: boolean;
 }

@@ -12,4 +12,8 @@ export type TikTokEventType =
 export const TikTokEventType = {
   join: "join",
   chat: "chat",
+  gift: "gift",
+  like: "like",
+  follow: "follow",
+  share: "share",
 } as const;

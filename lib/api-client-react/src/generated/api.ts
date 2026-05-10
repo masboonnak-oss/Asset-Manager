@@ -603,7 +603,7 @@ export const useTestEffect = <
 };
 
 /**
- * ดูรายการคนเข้าห้องและ chat events ล่าสุด
+ * ดูรายการคนเข้าห้อง, chat, ของขวัญ events ล่าสุด
  * @summary ดูรายการ event ล่าสุด
  */
 export const getGetRecentEventsUrl = () => {
